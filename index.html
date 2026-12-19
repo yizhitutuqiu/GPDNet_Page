@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>GPDNet | Bidirectional Joint-Muscle Alignment · AAAI 2027</title>
+  <meta name="description" content="GPDNet predicts muscle activity from motion and motion from muscle activity. Explore paired recordings, predictions, architecture and benchmarks from AAAI 2027.">
+  <meta property="og:title" content="GPDNet · AAAI 2027">
+  <meta property="og:description" content="Bidirectional Joint-Muscle Alignment via Discrete Global Priors and Prior-Guided Residualization">
+  <meta property="og:image" content="https://yizhitutuqiu.github.io/GPDNet_Page/assets/preview.jpg">
+  <link rel="icon" href="assets/pulse.svg">
+  <link rel="preload" as="image" href="assets/kick.webp">
+  <link rel="preload" as="font" href="assets/manrope.woff2" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="assets/icons.js"></script>
+  <script defer src="assets/clips.js"></script>
+  <script defer src="assets/comparisons.js"></script>
+  <script defer src="site.js"></script>
+</head>
+<body>
+<header>
+  <div class="nav-wrap">
+    <a class="brand" href="#overview"><img src="assets/pulse.svg" width="36" height="32" alt="">GPDNet</a>
+    <nav id="navigation" aria-label="On this page">
+      <a href="#overview" aria-current="location">Overview</a>
+      <a href="#demo">Demo</a>
+      <a href="#method">Method</a>
+      <a href="#results">Results</a>
+      <a href="#citation">Citation</a>
+    </nav>
+    <a class="repo" href="https://github.com/yizhitutuqiu/GPDNet" target="_blank" rel="noopener"><i data-icon="Github"></i>GitHub<i data-icon="ArrowUpRight"></i></a>
+    <button id="menu" aria-label="Menu" aria-expanded="false" aria-controls="navigation"><i data-icon="Menu"></i></button>
+  </div>
+</header>
+<main>
+  <section id="overview" aria-label="Paper overview">
+    <div class="venue">
+      <svg width="24" height="32" viewBox="0 0 24 32" aria-hidden="true"><g id="leaf" fill="currentColor">
+        <path d="M21 30Q1 23 10 7Q3 23 21 29ZM9 10Q9 4 16 1Q15 7 9 10M7 15Q2 11 5 6Q9 10 7 15M7 17Q8 10 14 9Q13 14 7 17M8 21Q2 20 1 13Q7 15 8 21M10 23Q7 17 13 14Q14 19 10 23M14 27Q7 28 3 22Q10 22 14 27M16 27Q11 23 15 18Q19 22 16 27M20 30Q15 33 10 29Q16 27 20 30"/>
+      </g></svg>
+      AAAI 2027
+      <svg width="24" height="32" viewBox="0 0 24 32" aria-hidden="true"><use href="#leaf" transform="translate(24) scale(-1 1)"/></svg>
+    </div>
+    <h1>GPD<span>Net</span></h1>
+    <p class="paper-title">Bidirectional Joint-Muscle Alignment via Discrete<br class="wide"> Global Priors and Prior-Guided Residualization</p>
+    <div class="authors">
+      <span>Tengwei Li<sup>1,2</sup></span>
+      <span>Pengfei Ren<sup>3,✱</sup></span>
+      <span>Chu Tang<sup>2</sup></span>
+      <span>Zhou Xue<sup>2,✱</sup></span>
+    </div>
+    <p class="labs"><span><sup>1</sup>Beihang University</span><span><sup>2</sup>Addx (Beijing) Tech Co. Ltd.</span><span><sup>3</sup>Beijing University of Posts and Telecommunications</span></p>
+    <div class="actions">
+      <button class="btn primary" id="abstract-open"><i data-icon="FileText"></i>Abstract</button>
+      <a class="btn" href="https://github.com/yizhitutuqiu/GPDNet" target="_blank" rel="noopener"><i data-icon="CodeXml"></i>Code</a>
+      <a class="btn" href="#citation"><i data-icon="Quote"></i>BibTeX</a>
+    </div>
+    <figure class="showcase">
+      <canvas id="sequence" role="img" aria-label="High kick motion sequence with recorded muscle activity shown in warm colors"></canvas>
+      <figcaption class="sequence-controls">
+        <button class="round play" id="motion-play" aria-label="Play motion" title="Play motion"><i data-icon="Play"></i></button>
+        <div id="moves" class="segments" role="group" aria-label="Recorded movement">
+          <button aria-pressed="true">High kick</button>
+          <button aria-pressed="false">Squat</button>
+          <button aria-pressed="false">Jumping jack</button>
+          <button aria-pressed="false">Front punch</button>
+        </div>
+      </figcaption>
+    </figure>
+  </section>
+
+  <section id="demo" class="band">
+    <div class="wrap">
+      <div class="kicker">Interactive demo</div>
+      <h2>From muscles to motion and back</h2>
+      <p class="lead">A squat can pass through the same pose on the way down and on the way up. The muscle signals can look very different. Here, two predictors tackle opposite directions on the same 30 frames: one estimates joint positions from EMG, the other estimates EMG from recorded motion.</p>
+      <div class="tool">
+        <div class="toolbar">
+          <label class="select"><select id="clip" aria-label="Exercise"></select><i data-icon="ChevronDown"></i></label>
+          <span id="clip-info"></span>
+        </div>
+        <div class="direction">EMG <i data-icon="ArrowRight"></i> Pose <span>MPJPE · mm</span></div>
+        <div id="skeletons">
+          <div><strong class="truth">Recorded</strong><canvas aria-label="Recorded skeleton" role="img"></canvas><span>Reference</span></div>
+          <div><strong class="base">ConvTrans</strong><canvas aria-label="ConvTrans pose" role="img"></canvas><span id="pose-base"></span></div>
+          <div><strong class="ours">+ GPDNet</strong><canvas aria-label="ConvTrans with GPDNet pose" role="img"></canvas><span id="pose-ours"></span></div>
+        </div>
+        <div class="timeline">
+          <button class="round play" id="demo-play" aria-label="Play clip" title="Play clip"><i data-icon="Play"></i></button>
+          <button class="step" id="prev" aria-label="Previous frame" title="Previous frame"><i data-icon="StepBack"></i></button>
+          <button class="step" id="next" aria-label="Next frame" title="Next frame"><i data-icon="StepForward"></i></button>
+          <input id="scrub" type="range" min="1" max="30" value="1" aria-label="Frame">
+          <output for="scrub" id="frame"></output>
+          <label class="select"><select id="speed" aria-label="Playback speed"><option value="5">5 fps</option><option value="10" selected>10 fps</option><option value="15">15 fps</option></select><i data-icon="ChevronDown"></i></label>
+        </div>
+        <div class="signal-head">
+          <div class="direction">Pose <i data-icon="ArrowRight"></i> EMG <span>Raw EMG</span></div>
+          <label class="select"><select id="channel" aria-label="EMG channel"></select><i data-icon="ChevronDown"></i></label>
+        </div>
+        <canvas id="signal" role="img" aria-label="Recorded and predicted EMG by frame"></canvas>
+        <div class="legend"><strong class="truth">Recorded</strong><strong class="base">ConvTrans <span id="emg-base"></span></strong><strong class="ours">+ GPDNet <span id="emg-ours"></span></strong></div>
+      </div>
+      <p id="reading" aria-live="polite"></p>
+      <p class="caption">Selected MIA clips from the strict held-out Subject 0 split. The skeletons share a view and scale. Clip MPJPE centers each pose at the hips for visualization; the strict table retains the predicted root offset. RMSE covers all eight channels, not just the trace shown.</p>
+      <details>
+        <summary>How to read the motion sequences</summary>
+        <p>The opening sequence shows recorded motion, not a model prediction. Warmer regions illustrate stronger surface electromyography (EMG) within the clip. The background waves are illustrative. The comparison above uses archived predictions; in each direction the only input is the recorded source modality. These selected examples include errors as well as improvements.</p>
+      </details>
+    </div>
+  </section>
+
+  <section id="method" class="band">
+    <div class="wrap">
+      <div class="kicker">Method</div>
+      <h2>A shared reference for two signals</h2>
+      <p class="lead">The Global-Prior Decomposition Network (GPDNet) learns what movements have in common, then models how each repetition departs from that pattern. At test time it needs only the observed modality.</p>
+      <article>
+        <h3><span>01</span> Learn a shared codebook</h3>
+        <p>Separate encoders turn a paired motion and EMG clip into two sequences of eight tokens. Each token retrieves its nearest prototype from the same dictionary of 256 vectors, each with 256 dimensions. The tokens are ordered, but paired signals need not choose identical codes.</p>
+        <button class="diagram" title="Enlarge the paired training diagram"><img src="assets/stage1.png" loading="lazy" alt="Training the VQ-VAE: EMG and motion encoders share a dictionary. Two decoders reconstruct either modality."><i data-icon="ZoomIn"></i></button>
+        <p>Each decoder learns to reconstruct its target from either signal. Self-reconstruction preserves information about the input; cross-reconstruction and a shared action classifier encourage a common representation. The dictionary starts from k-means and updates by exponential moving average.</p>
+      </article>
+      <article class="second-stage">
+        <h3><span>02</span> Predict the residual and restore context</h3>
+        <div class="alignment">
+          <button class="diagram" title="Enlarge the GPDNet architecture"><img src="assets/stage2.png" loading="lazy" alt="ConvTrans with a frozen input-side prior encoder and two branches sharing temporal weights"><i data-icon="ZoomIn"></i></button>
+          <div>
+            <p><b>Align.</b> The frozen input encoder retrieves eight prototypes. Learned token and time embeddings turn them into a reference <var>r<sub>t</sub></var> that can vary across frames.</p>
+            <p><b>Subtract.</b> Discrete-Prior Frequency Decomposition (DPFD) subtracts a learned fraction of that reference from the normalized frame features. A temporal backbone models the residual.</p>
+            <div class="equation">z<sub>t</sub><sup>hi</sup> = LN(LN(u<sub>t</sub>) − α r<sub>t</sub>)</div>
+            <p><b>Correct.</b> A second pass through the same temporal weights processes the reference. A learned gain restores context before the directional prediction head.</p>
+            <div class="equation">h<sub>t</sub> = h<sub>t</sub><sup>hi</sup> + γ h<sub>t</sub><sup>lo</sup></div>
+          </div>
+        </div>
+        <p>This is a learned subtraction, not a fixed high-pass filter. Each direction trains its own predictor. The decoders and classifier are absent at inference, and both the input encoder and dictionary are fixed.</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="results" class="band">
+    <div class="wrap">
+      <div class="kicker">Experiments</div>
+      <h2>Generalization to unseen groups</h2>
+      <p class="lead">When neither training stage sees the test people or exercises, GPDNet lowers error in <b>21 of 24</b> comparisons. On MIA, adding it to ConvTrans reduces EMG prediction error by <b>11.0%</b> for unseen people. The reverse task is less consistent: pose error rises from 101.24 to 101.64 mm on that split.</p>
+      <div class="filters">
+        <div class="segments" id="datasets" role="group" aria-label="Dataset">
+          <button aria-pressed="true">MIA</button><button aria-pressed="false">Gait120</button>
+        </div>
+        <div class="segments" id="protocols" role="group" aria-label="Evaluation protocol">
+          <button aria-pressed="true">Strict OOD</button><button aria-pressed="false">Shared OOD</button><button aria-pressed="false">ID</button>
+        </div>
+      </div>
+      <p id="protocol-note"></p>
+      <div id="tables" aria-live="polite"></div>
+      <p class="caption">Table 1 · Each pair compares the backbone alone against the same backbone with GPDNet. Lower is better. Reductions use unrounded errors; negative percentages indicate higher error.</p>
+      <details><summary>Datasets, splits and baseline differences</summary>
+        <p><b>Muscles in Action (MIA).</b> Each 30-frame clip pairs 25 3D joints with eight EMG channels. OOD results average 10 person folds or 15 exercise folds. Strict selection uses a source participant for validation. For ID and shared OOD the shared prior uses the ID reporting set for selection; 594 of 4,777 ID evaluation windows share at least one paired frame with training.</p>
+        <p>The official MIA ConvTrans baseline uses subject conditioning for ID and shared OOD, but a constant input and source-only selection for strict OOD. Training budgets differ from GPDNet. MIA ID and shared pose scoring retains the paper’s backbone-specific conventions. See the <a href="https://github.com/yizhitutuqiu/GPDNet">reproduction notes</a> for details.</p>
+        <p><b>Gait120.</b> Each 30-frame clip pairs six right-leg angles with 12 EMG channels. Person OOD splits participants into 84 for training, 18 for development and 18 for testing. Exercise OOD averages seven held-out activities. Its EMG errors are standardized and cannot be compared directly with raw MIA errors.</p>
+      </details>
+      <details><summary>Does subtracting the reference matter?</summary>
+        <p>With the same eight-token prior on MIA, direct addition gives lower ID error. Shared DPFD gives lower error in all four shared OOD comparisons against direct bias, FiLM and an independent correction MLP. Relative to direct bias, pose error drops by 18.8% across people and 17.4% across exercises in this ablation.</p>
+      </details>
+      <details><summary>Inference time and active parameters</summary>
+        <p>For EMG to pose, ConvTrans uses 4.763M parameters and 2.50 ms per clip, versus 10.934M and 6.88 ms with GPDNet. For pose to EMG the corresponding figures are 4.830M and 2.57 ms versus 10.421M and 6.55 ms.</p>
+        <p>RTX 3090, FP32, batch size one. Medians over 200 passes after 40 warm-ups include reference extraction and both branches but exclude preprocessing and transfer. Shared weights count once; the 256 KiB dictionary buffer is separate.</p>
+      </details>
+    </div>
+  </section>
+  <section id="citation" class="band">
+    <div class="wrap">
+      <div class="kicker">AAAI 2027</div>
+      <div class="cite-header"><h2>Citation</h2>
+        <div><button class="btn" id="copy"><i data-icon="Copy"></i><span>Copy</span></button>
+        <a class="btn" href="assets/gpdnet.bib" download><i data-icon="Download"></i>.bib</a></div>
+      </div>
+      <pre id="bib">@inproceedings{li2027gpdnet,
+  author    = {Li, Tengwei and Ren, Pengfei and Tang, Chu and Xue, Zhou},
+  title     = {{GPDNet}: Bidirectional Joint-Muscle Alignment via Discrete Global Priors and Prior-Guided Residualization},
+  booktitle = {Proceedings of the AAAI Conference on Artificial Intelligence},
+  year      = {2027}
+}</pre>
+      <p class="caption">Supported by the National Natural Science Foundation of China (Grant 62406039). Tengwei Li conducted this research during his internship at Addx (Beijing) Tech Co. Ltd. <br>✱ Corresponding authors: Pengfei Ren and Zhou Xue.</p>
+    </div>
+  </section>
+</main>
+<footer><div class="wrap">
+  <a class="brand" href="#overview"><img src="assets/pulse.svg" width="31" height="28" alt="">GPDNet</a>
+  <a href="https://github.com/mchiquier/musclesinaction">Muscles in Action <i data-icon="ArrowUpRight"></i></a>
+  <a href="https://doi.org/10.6084/m9.figshare.27677016.v1">Gait120 <i data-icon="ArrowUpRight"></i></a>
+  <a href="#overview" title="Back to top" aria-label="Back to top"><i data-icon="ArrowUp"></i></a>
+</div></footer>
+<dialog id="abstract" aria-labelledby="abstract-heading">
+  <button class="close" aria-label="Close abstract"><i data-icon="X"></i></button>
+  <div class="kicker">GPDNet · AAAI 2027</div>
+  <h2 id="abstract-heading">Abstract</h2>
+  <p>Similar poses can accompany different muscle activations, and sparse surface electromyography (EMG) measurements leave whole-body motion underdetermined. We introduce the Global-Prior Decomposition Network (GPDNet) to predict muscle activity from motion and motion from muscle activity. The key idea is to use patterns shared across movements as a reference while leaving the timing and amplitude of each repetition to the temporal predictor.</p>
+  <p>A vector-quantized autoencoder learns shared prototypes from paired motion and EMG clips. At inference, GPDNet retrieves a clip-level reference from the observed modality alone. The predictor subtracts the aligned reference from frame-level features to model departures from the shared pattern, then uses a learned correction to restore global context.</p>
+  <p>We evaluate three temporal backbones on Muscles in Action (whole-body joint positions) and Gait120 (leg angles). When both training stages exclude the test participants or exercises, adding GPDNet to the same backbones lowers error in 21 of 24 comparisons. For example, when predicting muscle activity for unseen participants on Muscles in Action, adding GPDNet to a convolutional Transformer reduces prediction error by 11.0%.</p>
+</dialog>
+<dialog id="enlarge" aria-label="Architecture diagram">
+  <button class="close" aria-label="Close diagram"><i data-icon="X"></i></button><div class="diagram-scroll"><img alt=""></div>
+</dialog>
+</body>
+</html>
