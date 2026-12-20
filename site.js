@@ -201,7 +201,7 @@ segments('#moves',i => { playMotion(false); loadMotion(i); });
 loadMotion(0);
 new ResizeObserver(showMotion).observe(sequence);
 
-// Paired prediction viewer. All three skeletons use one projection per clip.
+// One projection and one scale per clip across all seven skeletons.
 const edges = [[0,1],[1,2],[2,3],[3,4],[1,5],[5,6],[6,7],[1,8],[8,9],[9,10],[10,11],[8,12],[12,13],[13,14],[0,15],[15,17],[0,16],[16,18],[14,19],[19,20],[14,21],[11,22],[22,23],[11,24]];
 const palette = ['#26354e','#d45c20','#205bf4'];
 const skeletons = all('#skeletons canvas');
@@ -209,10 +209,13 @@ const channelNames = ['Left quad','Left hamstring','Left lateral','Left biceps',
 const channel = $('#channel');
 const scrub = $('#scrub');
 const speed = $('#speed');
+const clip = $('#clip');
+const overlay = $('#overlay');
+const backbones = all('#backbones button').map(button => button.textContent);
+// Each plot contains GT, then [bare, augmented] for FConv, BiLSTM and ConvTrans.
+let offset = 0;
 let sample, frame;
-function pose(canvas, points, color) {
-  const {ctx,w,h} = surface(canvas);
-  ctx.scale(w/320,h/250);
+function skeleton(ctx, points, color) {
   ctx.strokeStyle = color;
   ctx.fillStyle = color;
   ctx.lineCap = 'round';
@@ -231,6 +234,31 @@ function pose(canvas, points, color) {
     ctx.fill();
     ctx.stroke();
   });
+}
+function pose(canvas, index) {
+  const {ctx,w,h} = surface(canvas);
+  ctx.scale(w/320,h/250);
+  const color = palette[index];
+  const recorded = sample.pose[0][frame];
+  const points = sample.pose[index ? offset+index : 0][frame];
+  const joint = points[sample.joint];
+  if (index && overlay.checked) {
+    skeleton(ctx, recorded, '#c0cada');
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 1.7;
+    ctx.setLineDash([3,4]);
+    ctx.beginPath();
+    ctx.moveTo(...recorded[sample.joint]);
+    ctx.lineTo(...joint);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  skeleton(ctx,points,color);
+  ctx.beginPath();
+  ctx.arc(...joint,10,0,2*Math.PI);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.stroke();
 }
 function graph() {
   const {ctx,w,h} = surface($('#signal'));
@@ -257,7 +285,8 @@ function graph() {
   ctx.moveTo(x(frame),top);
   ctx.lineTo(x(frame),bottom);
   ctx.stroke();
-  sample.traces[i].forEach((path,j) => {
+  [0,offset+1,offset+2].forEach((series,j) => {
+    const path = sample.traces[i][series];
     ctx.strokeStyle = ctx.fillStyle = palette[j];
     ctx.lineWidth = 2.2;
     ctx.lineJoin = 'round';
@@ -275,38 +304,76 @@ function seek(f) {
   frame = (f+30)%30;
   scrub.value = frame+1;
   $('#frame').value = String(frame+1).padStart(2,'0')+' / 30';
-  skeletons.forEach((canvas,i) => pose(canvas,sample.pose[i][frame],palette[i]));
+  $('#joint').textContent = sample.jointName+' · F'+(frame+1);
+  $('#joint-base').textContent = sample.jointError[offset][frame]+' mm';
+  $('#joint-ours').textContent = sample.jointError[offset+1][frame]+' mm';
+  skeletons.forEach(pose);
   graph();
 }
 const playClip = player($('#demo-play'),'clip',() => seek(frame+1),() => 1000/Number(speed.value));
 const observations = {
-  'Squat':'The left quadriceps (C1) shows two bursts. GPDNet follows their timing more closely than the nearly flat baseline but still underestimates both peaks.',
-  'Side lunge':'The largest change here is in pose: hip-centered joint error falls by more than half. The two models have similar EMG error.',
-  'Jumping jack':'EMG error drops from 62.79 to 43.38 across the eight channels, but the left biceps prediction (C4) still misses much of the recorded variation.',
-  'Front kick':'Both errors fall on this clip. The right hamstring (C6) illustrates a limitation: both traces are flatter than the recording.',
-  'Elbow punch':'The two tasks disagree here. EMG error falls, but joint error rises from 55.67 to 62.20 mm.'
+  'Side lunge':'At frame 11, adding GPDNet reduces left ankle error from 659 to 50 mm for FConv and from 421 to 131 mm for BiLSTM. ConvTrans still underestimates the width of the step.',
+  'Leg cross':'The right quadriceps (C5) has a recorded peak-to-trough range of 81. FConv predicts only 16.3; adding GPDNet brings the range to 76.1. BiLSTM also improves, while ConvTrans remains nearly flat.',
+  'Knee kick':'At frame 26 the left knee lifts toward the torso. With GPDNet, FConv captures more of the lift but still falls short of the recording. ConvTrans misses the lift in both versions.',
+  'Leg circle':'At the start of the clip, the recorded feet are close together. Adding GPDNet reduces left ankle error from 302 to 35 mm for BiLSTM and from 400 to 48 mm for FConv.',
+  'Lunge return':'The feet come back together after the step. The clip’s mean joint error falls by 35–37% across all three backbones, but the EMG improvements are smaller.',
+  'Front kick':'By frame 27, the knee is back down. FConv still predicts a raised leg, while the augmented model puts the knee within 44 mm of the recorded position.',
+  'Elbow punch':'This exercise was excluded from both stages. The largest drop in EMG error is for ConvTrans, from 14.65 to 4.74 RMSE. Its left biceps trace (C4) is still much flatter than the recording.',
+  'Hook punch':'The outcome depends on the backbone. Adding GPDNet lowers EMG error for all three, but ConvTrans pose error rises from 68.54 to 71.75 mm despite an improvement at the left wrist in frame 5.'
 };
+function compare(i) {
+  offset = 2*i;
+  const name = backbones[i];
+  $('#bare-title').textContent = name;
+  $('#bare-signal').textContent = name;
+  skeletons[1].setAttribute('aria-label',name+' pose');
+  skeletons[2].setAttribute('aria-label',name+' with GPDNet pose');
+  ['base','ours'].forEach((key,j) => {
+    $('#pose-'+key).textContent = sample.mpjpe[offset+j].toFixed(2)+' mm';
+    $('#emg-'+key).textContent = 'RMSE '+sample.rmse[offset+j].toFixed(2);
+  });
+  seek(frame);
+}
 function selectClip() {
   playClip(false);
-  sample = clips[Number($('#clip').value)];
+  sample = clips[clip.selectedIndex];
   $('#reading').textContent = observations[sample.name];
   channel.value = sample.channel;
-  $('#clip-info').textContent = 'MIA · Strict OOD · Subject 0 · Clip '+sample.clip;
-  ['base','ours'].forEach((key,i) => {
-    $('#pose-'+key).textContent = sample.mpjpe[i].toFixed(2)+' mm';
-    $('#emg-'+key).textContent = 'RMSE '+sample.rmse[i].toFixed(2);
-  });
-  seek(14);
+  $('#clip-index').textContent = (clip.selectedIndex+1)+' / '+clips.length;
+  $('#clip-info').textContent = 'MIA · Strict OOD · Held-out '+sample.split+' · Subject '+sample.subject+' · Clip '+sample.clip;
+  frame = sample.frame-1;
+  compare(offset/2);
 }
-clips.forEach((s,i) => $('#clip').add(new Option(s.name,i)));
-$('#clip').value = clips.findIndex(s => s.name === 'Squat');
+clips.forEach((s,i) => clip.add(new Option(s.name,i)));
 channelNames.forEach((name,i) => channel.add(new Option('C'+(i+1)+' · '+name,i)));
-$('#clip').onchange = selectClip;
+clip.onchange = selectClip;
+for (const [id,step] of [['#clip-prev',-1],['#clip-next',1]]) {
+  $(id).onclick = () => {
+    clip.selectedIndex = (clip.selectedIndex+step+clips.length)%clips.length;
+    selectClip();
+  };
+}
+function updateExampleLink() {
+  if (!/^https?:$/.test(location.protocol)) return;
+  const url = new URL(location.href);
+  url.searchParams.set('clip',sample.clip);
+  url.searchParams.set('backbone',backbones[offset/2]);
+  url.hash = 'comparison';
+  history.replaceState(null,'',url);
+}
+segments('#backbones',i => { compare(i); updateExampleLink(); });
+clip.addEventListener('change',updateExampleLink);
+for (const button of all('.picker button')) button.addEventListener('click',updateExampleLink);
+overlay.onchange = () => seek(frame);
 channel.onchange = graph;
 speed.onchange = () => playClip($('#demo-play').dataset.state === 'playing');
 scrub.oninput = () => { playClip(false); seek(scrub.value-1); };
 $('#prev').onclick = () => { playClip(false); seek(frame-1); };
 $('#next').onclick = () => { playClip(false); seek(frame+1); };
+const params = new URLSearchParams(location.search);
+clip.selectedIndex = Math.max(0,clips.findIndex(s => String(s.clip) === params.get('clip')));
+offset = 2*Math.max(0,backbones.indexOf(params.get('backbone')));
+all('#backbones button').forEach((btn,i) => btn.setAttribute('aria-pressed',String(2*i===offset)));
 selectClip();
 new ResizeObserver(() => seek(frame)).observe($('#signal'));
 document.fonts.ready.then(graph);

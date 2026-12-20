@@ -72,18 +72,34 @@
   <section id="demo" class="band">
     <div class="wrap">
       <div class="kicker">Interactive demo</div>
-      <h2>From muscles to motion and back</h2>
-      <p class="lead">A squat can pass through the same pose on the way down and on the way up. The muscle signals can look very different. Here, two predictors tackle opposite directions on the same 30 frames: one estimates joint positions from EMG, the other estimates EMG from recorded motion.</p>
-      <div class="tool">
+      <h2>What changes with GPDNet?</h2>
+      <p class="lead">In the side lunge, the recorded foot moves out to the side. FConv predicts a crossed stance instead. Adding GPDNet recovers the lateral step. In the leg cross, the clearest difference is the burst of activity in the right quadriceps.</p>
+      <div class="tool" id="comparison">
         <div class="toolbar">
-          <label class="select"><select id="clip" aria-label="Exercise"></select><i data-icon="ChevronDown"></i></label>
-          <span id="clip-info"></span>
+          <div class="picker">
+            <button id="clip-prev" title="Previous example" aria-label="Previous example"><i data-icon="ChevronRight"></i></button>
+            <label class="select"><select id="clip" aria-label="Exercise"></select><i data-icon="ChevronDown"></i></label>
+            <button id="clip-next" title="Next example" aria-label="Next example"><i data-icon="ChevronRight"></i></button>
+            <span id="clip-index"></span>
+          </div>
+          <div id="backbones" class="segments" role="group" aria-label="Temporal backbone">
+            <button aria-pressed="true">FConv</button>
+            <button aria-pressed="false">BiLSTM</button>
+            <button aria-pressed="false">ConvTrans</button>
+          </div>
         </div>
-        <div class="direction">EMG <i data-icon="ArrowRight"></i> Pose <span>MPJPE · mm</span></div>
+        <div class="pose-head">
+          <div class="direction">EMG <i data-icon="ArrowRight"></i> Pose</div>
+          <label class="overlay"><input type="checkbox" id="overlay" checked>Recorded overlay</label>
+        </div>
         <div id="skeletons">
-          <div><strong class="truth">Recorded</strong><canvas aria-label="Recorded skeleton" role="img"></canvas><span>Reference</span></div>
-          <div><strong class="base">ConvTrans</strong><canvas aria-label="ConvTrans pose" role="img"></canvas><span id="pose-base"></span></div>
-          <div><strong class="ours">+ GPDNet</strong><canvas aria-label="ConvTrans with GPDNet pose" role="img"></canvas><span id="pose-ours"></span></div>
+          <div><strong class="truth">Recorded</strong><canvas aria-label="Recorded skeleton" role="img"></canvas></div>
+          <div><strong class="base" id="bare-title"></strong><canvas role="img"></canvas></div>
+          <div><strong class="ours">+ GPDNet</strong><canvas role="img"></canvas></div>
+        </div>
+        <div class="pose-scores">
+          <span id="joint"></span><span id="joint-base"></span><span id="joint-ours"></span>
+          <span>Clip MPJPE</span><span id="pose-base"></span><span id="pose-ours"></span>
         </div>
         <div class="timeline">
           <button class="round play" id="demo-play" aria-label="Play clip" title="Play clip"><i data-icon="Play"></i></button>
@@ -98,13 +114,17 @@
           <label class="select"><select id="channel" aria-label="EMG channel"></select><i data-icon="ChevronDown"></i></label>
         </div>
         <canvas id="signal" role="img" aria-label="Recorded and predicted EMG by frame"></canvas>
-        <div class="legend"><strong class="truth">Recorded</strong><strong class="base">ConvTrans <span id="emg-base"></span></strong><strong class="ours">+ GPDNet <span id="emg-ours"></span></strong></div>
+        <div class="legend"><strong class="truth">Recorded</strong><strong class="base"><b id="bare-signal"></b><span id="emg-base"></span></strong><strong class="ours">+ GPDNet <span id="emg-ours"></span></strong></div>
       </div>
+      <p id="clip-info"></p>
       <p id="reading" aria-live="polite"></p>
-      <p class="caption">Selected MIA clips from the strict held-out Subject 0 split. The skeletons share a view and scale. Clip MPJPE centers each pose at the hips for visualization; the strict table retains the predicted root offset. RMSE covers all eight channels, not just the trace shown.</p>
+      <p class="caption">These eight strict OOD examples were selected for visible differences, not average performance. Seven show lower clip errors across all three backbones in both directions. Hook punch shows a trade-off. <a href="#results">See full results</a>.</p>
       <details>
         <summary>How to read the motion sequences</summary>
-        <p>The opening sequence shows recorded motion, not a model prediction. Warmer regions illustrate stronger surface electromyography (EMG) within the clip. The background waves are illustrative. The comparison above uses archived predictions; in each direction the only input is the recorded source modality. These selected examples include errors as well as improvements.</p>
+        <p>The opening sequence shows recorded motion, not a prediction. Warmer regions illustrate stronger surface electromyography (EMG) within the clip. The background waves are illustrative.</p>
+        <p>Each comparison uses the same 30 recorded frames. One predictor estimates joint positions from EMG; another estimates EMG from recorded motion. Both predictions are shown with and without GPDNet. The reference overlay is only for visualization.</p>
+        <p>The ring marks one joint. Its error is the 3D distance to the recording at the displayed frame. Clip MPJPE averages all 25 joints and 30 frames. Both use hip-centered skeletons here; the strict table retains the predicted root offset. Raw EMG RMSE covers all eight channels, not only the visible trace.</p>
+        <p>ConvTrans predictions use archived checkpoints. The BiLSTM and FConv comparisons come from separate runs of the same strict training recipes, reusing the archived bare BiLSTM. These replays do not replace the paper’s benchmark scores.</p>
       </details>
     </div>
   </section>
