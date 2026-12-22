@@ -201,7 +201,7 @@ segments('#moves',i => { playMotion(false); loadMotion(i); });
 loadMotion(0);
 new ResizeObserver(showMotion).observe(sequence);
 
-// One projection and one scale per clip across all seven skeletons.
+// One projection and one scale per clip across all three skeletons.
 const edges = [[0,1],[1,2],[2,3],[3,4],[1,5],[5,6],[6,7],[1,8],[8,9],[9,10],[10,11],[8,12],[12,13],[13,14],[0,15],[15,17],[0,16],[16,18],[14,19],[19,20],[14,21],[11,22],[22,23],[11,24]];
 const palette = ['#26354e','#d45c20','#205bf4'];
 const skeletons = all('#skeletons canvas');
@@ -211,9 +211,7 @@ const scrub = $('#scrub');
 const speed = $('#speed');
 const clip = $('#clip');
 const overlay = $('#overlay');
-const backbones = all('#backbones button').map(button => button.textContent);
-// Each plot contains GT, then [bare, augmented] for FConv, BiLSTM and ConvTrans.
-let offset = 0;
+let jointMode = true;
 let sample, frame;
 function skeleton(ctx, points, color) {
   ctx.strokeStyle = color;
@@ -243,7 +241,7 @@ function pose(canvas, index) {
   ctx.translate(-160,-125);
   const color = palette[index];
   const recorded = sample.pose[0][frame];
-  const sequence = sample.pose[index ? offset+index : 0];
+  const sequence = sample.pose[index];
   const points = sequence[frame];
   const joint = points[sample.joint];
   if (index && overlay.checked) {
@@ -281,19 +279,24 @@ function pose(canvas, index) {
 function graph() {
   const {ctx,w,h} = surface($('#signal'));
   const i = Number(channel.value);
-  const [lo,hi] = sample.scale[i];
+  const lines = jointMode ? sample.coord : sample.traces[i];
+  const [lo,hi] = jointMode
+    ? [Math.floor(Math.min(...lines.flat())/40)*40,Math.ceil(Math.max(...lines.flat())/40)*40]
+    : sample.scale[i];
   const left = 49, end = w-16, top = 12, bottom = h-26;
   const x = t => left+(end-left)*t/29;
-  const y = v => bottom-v*(bottom-top)/200;
+  const y = v => bottom-(v-lo)*(bottom-top)/(hi-lo);
   ctx.font = '12px Inter, sans-serif';
   ctx.textAlign = 'right';
   ctx.fillStyle = '#526079';
   ctx.strokeStyle = '#e3e9f3';
+  ctx.lineWidth = 1;
   for (let j=0;j<=4;j++) {
-    ctx.fillText(String(lo+(hi-lo)*j/4),left-8,y(j*50)+4);
+    const tick = lo+(hi-lo)*j/4;
+    ctx.fillText(String(tick),left-8,y(tick)+4);
     ctx.beginPath();
-    ctx.moveTo(left,y(j*50));
-    ctx.lineTo(end,y(j*50));
+    ctx.moveTo(left,y(tick));
+    ctx.lineTo(end,y(tick));
     ctx.stroke();
   }
   ctx.textAlign = 'center';
@@ -303,18 +306,18 @@ function graph() {
   ctx.moveTo(x(frame),top);
   ctx.lineTo(x(frame),bottom);
   ctx.stroke();
-  [0,offset+1,offset+2].forEach((series,j) => {
-    const path = sample.traces[i][series];
+  lines.forEach((path,j) => {
+    const value = t => jointMode ? path[t] : lo+path[t]*(hi-lo)/200;
     ctx.strokeStyle = ctx.fillStyle = palette[j];
     ctx.lineWidth = 2.2;
     ctx.lineJoin = 'round';
     ctx.setLineDash(j===0 ? [6,4] : []);
     ctx.beginPath();
-    path.forEach((v,t) => ctx.lineTo(x(t),y(v)));
+    path.forEach((_,t) => ctx.lineTo(x(t),y(value(t))));
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.beginPath();
-    ctx.arc(x(frame),y(path[frame]),4,0,2*Math.PI);
+    ctx.arc(x(frame),y(value(frame)),4,0,2*Math.PI);
     ctx.fill();
   });
 }
@@ -323,41 +326,47 @@ function seek(f) {
   scrub.value = frame+1;
   $('#frame').value = String(frame+1).padStart(2,'0')+' / 30';
   $('#joint').textContent = sample.jointName+' · F'+(frame+1);
-  $('#joint-base').textContent = sample.jointError[offset][frame]+' mm';
-  $('#joint-ours').textContent = sample.jointError[offset+1][frame]+' mm';
+  $('#joint-base').textContent = sample.jointError[0][frame]+' mm';
+  $('#joint-ours').textContent = sample.jointError[1][frame]+' mm';
   skeletons.forEach(pose);
   graph();
 }
 const playClip = player($('#demo-play'),'clip',() => seek(frame+1),() => 1000/Number(speed.value));
 const observations = {
-  'Side lunge':'At frame 9 the recorded right foot is already on its way back. FConv still predicts a wide stance. With GPDNet, its right ankle error drops from 314 to 37 mm.',
-  'Leg circle':'The arms move as the leg circles. At frame 11, GPDNet reduces BiLSTM’s left wrist error from 476 to 138 mm. Both predictions miss much of the outward reach later in the clip.',
-  'Alternating lunges':'The weight shifts from one side to the other. ConvTrans still underestimates the width of the step, but its mean joint error falls from 130.43 to 83.29 mm with GPDNet.',
-  'Skater step':'At frame 21, BiLSTM’s left ankle error falls from 98 to 19 mm with GPDNet. Pose error drops across all three backbones, but EMG error increases for all three.'
+  'Jumping jack':'At frame 11, FConv misses the raised left wrist by 624 mm. With GPDNet, the error is 82 mm. Across the entire clip, vertical tracking RMSE drops from 394 to 95 mm.',
+  'Side lunge':'ConvTrans moves the right foot outward too early. With GPDNet the lateral tracking error falls from 108 to 55 mm, although the predicted step is narrower than recorded.',
+  'Squat':'At frame 15, BiLSTM’s right wrist error falls from 214 to 67 mm with GPDNet. The full depth trace shows a smaller improvement and an overshoot near the end.',
+  'Hook punch':'The left wrist sweeps across the body. FConv predicts a lateral range of 179 mm, compared with 467 mm with GPDNet. Both fall short of the recorded 750 mm.',
+  'Knee kick':'Both models catch the lift at frame 14. With GPDNet the left ankle’s vertical range increases from 314 to 512 mm, closer to the recorded 665 mm.',
+  'Kickback':'The right ankle reaches its highest point at frame 17. Both models peak one frame early, but GPDNet reduces vertical tracking error from 110 to 63 mm.'
 };
-function compare(i) {
-  offset = 2*i;
-  const name = backbones[i];
+function traceLabels() {
+  $('#emg-channel').hidden = jointMode;
+  $('#axis').hidden = !jointMode;
+  $('#axis').textContent = sample.jointName+' · '+sample.axis+' (mm)';
+  $('#signal').setAttribute('aria-label',jointMode ? $('#axis').textContent+' by frame' : 'Raw EMG by frame');
+  ['base','ours'].forEach((key,j) => {
+    $('#error-'+key).textContent = 'RMSE '+(jointMode ? sample.coordRmse[j]+' mm' : sample.rmse[j].toFixed(2));
+  });
+}
+segments('#traces',i => { jointMode = i===0; traceLabels(); graph(); });
+function selectClip() {
+  sample = clips[clip.selectedIndex];
+  const name = sample.backbone;
   $('#bare-title').textContent = name;
   $('#bare-signal').textContent = name;
   skeletons[1].setAttribute('aria-label',name+' pose');
   skeletons[2].setAttribute('aria-label',name+' with GPDNet pose');
-  ['base','ours'].forEach((key,j) => {
-    $('#pose-'+key).textContent = sample.mpjpe[offset+j].toFixed(2)+' mm';
-    $('#emg-'+key).textContent = 'RMSE '+sample.rmse[offset+j].toFixed(2);
-  });
-  seek(frame);
-}
-function selectClip() {
-  sample = clips[clip.selectedIndex];
+  $('#pose-base').textContent = sample.mpjpe[0].toFixed(2)+' mm';
+  $('#pose-ours').textContent = sample.mpjpe[1].toFixed(2)+' mm';
   $('#reading').textContent = observations[sample.name];
   channel.value = sample.channel;
   $('#clip-index').textContent = (clip.selectedIndex+1)+' / '+clips.length;
-  $('#clip-info').textContent = 'MIA · Strict OOD · Held-out '+sample.split+' · Subject '+sample.subject+' · Clip '+sample.clip;
-  frame = sample.frame-1;
-  compare(offset/2);
+  $('#clip-info').textContent = 'MIA · Shared-pretraining person-OOD · Subject '+sample.subject+' · Clip '+sample.clip;
+  traceLabels();
+  seek(sample.frame-1);
 }
-clips.forEach((s,i) => clip.add(new Option(s.name,i)));
+clips.forEach((s,i) => clip.add(new Option(s.name+' · '+s.backbone,i)));
 channelNames.forEach((name,i) => channel.add(new Option('C'+(i+1)+' · '+name,i)));
 clip.onchange = selectClip;
 for (const [id,step] of [['#clip-prev',-1],['#clip-next',1]]) {
@@ -370,11 +379,10 @@ function updateExampleLink() {
   if (!/^https?:$/.test(location.protocol)) return;
   const url = new URL(location.href);
   url.searchParams.set('clip',sample.clip);
-  url.searchParams.set('backbone',backbones[offset/2]);
+  url.searchParams.set('backbone',sample.backbone);
   url.hash = 'comparison';
   history.replaceState(null,'',url);
 }
-segments('#backbones',i => { compare(i); updateExampleLink(); });
 clip.addEventListener('change',updateExampleLink);
 for (const button of all('.picker button')) button.addEventListener('click',updateExampleLink);
 overlay.onchange = () => seek(frame);
@@ -385,8 +393,6 @@ $('#prev').onclick = () => { playClip(false); seek(frame-1); };
 $('#next').onclick = () => { playClip(false); seek(frame+1); };
 const params = new URLSearchParams(location.search);
 clip.selectedIndex = Math.max(0,clips.findIndex(s => String(s.clip) === params.get('clip')));
-offset = 2*Math.max(0,backbones.indexOf(params.get('backbone')));
-all('#backbones button').forEach((btn,i) => btn.setAttribute('aria-pressed',String(2*i===offset)));
 selectClip();
 // Start once on first view. Shared links open paused at the cited frame.
 if (!params.has('clip') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {

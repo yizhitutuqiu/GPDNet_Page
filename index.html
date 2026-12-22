@@ -73,24 +73,19 @@
     <div class="wrap">
       <div class="kicker">Interactive demo</div>
       <h2>What changes with GPDNet?</h2>
-      <p class="lead">Follow the right foot as it steps out and returns. Bare FConv holds the wide stance too long. With GPDNet, the foot comes back closer to the recorded timing.</p>
+      <p class="lead">During the jumping jack, the recorded left wrist moves through a vertical range of 932 mm. FConv predicts just 297 mm. With GPDNet, the prediction spans 897 mm and follows the rhythm of the arm swings.</p>
       <div class="tool" id="comparison">
         <div class="toolbar">
           <div class="picker">
             <button id="clip-prev" title="Previous example" aria-label="Previous example"><i data-icon="ChevronRight"></i></button>
-            <label class="select"><select id="clip" aria-label="Exercise"></select><i data-icon="ChevronDown"></i></label>
+            <label class="select"><select id="clip" aria-label="Exercise and backbone"></select><i data-icon="ChevronDown"></i></label>
             <button id="clip-next" title="Next example" aria-label="Next example"><i data-icon="ChevronRight"></i></button>
             <span id="clip-index"></span>
           </div>
-          <div id="backbones" class="segments" role="group" aria-label="Temporal backbone">
-            <button aria-pressed="true">FConv</button>
-            <button aria-pressed="false">BiLSTM</button>
-            <button aria-pressed="false">ConvTrans</button>
+          <div class="pose-head">
+            <div class="direction">EMG <i data-icon="ArrowRight"></i> Pose</div>
+            <label class="overlay"><input type="checkbox" id="overlay" checked>Recorded overlay</label>
           </div>
-        </div>
-        <div class="pose-head">
-          <div class="direction">EMG <i data-icon="ArrowRight"></i> Pose</div>
-          <label class="overlay"><input type="checkbox" id="overlay" checked>Recorded overlay</label>
         </div>
         <div id="skeletons">
           <div><strong class="truth">Recorded</strong><canvas aria-label="Recorded skeleton" role="img"></canvas></div>
@@ -110,21 +105,26 @@
           <label class="select"><select id="speed" aria-label="Playback speed"><option value="5">5 fps</option><option value="10">10 fps</option><option value="15" selected>15 fps</option></select><i data-icon="ChevronDown"></i></label>
         </div>
         <div class="signal-head">
-          <div class="direction">Pose <i data-icon="ArrowRight"></i> EMG <span>Raw EMG</span></div>
-          <label class="select"><select id="channel" aria-label="EMG channel"></select><i data-icon="ChevronDown"></i></label>
+          <div id="traces" class="segments" role="group" aria-label="Signal to compare">
+            <button aria-pressed="true">Joint track</button>
+            <button aria-pressed="false">Pose → EMG</button>
+          </div>
+          <span id="axis"></span>
+          <label class="select" id="emg-channel" hidden><select id="channel" aria-label="Raw EMG channel"></select><i data-icon="ChevronDown"></i></label>
         </div>
         <canvas id="signal" role="img" aria-label="Recorded and predicted EMG by frame"></canvas>
-        <div class="legend"><strong class="truth">Recorded</strong><strong class="base"><b id="bare-signal"></b><span id="emg-base"></span></strong><strong class="ours">+ GPDNet <span id="emg-ours"></span></strong></div>
+        <div class="legend"><strong class="truth">Recorded</strong><strong class="base"><b id="bare-signal"></b><span id="error-base"></span></strong><strong class="ours">+ GPDNet <span id="error-ours"></span></strong></div>
       </div>
       <p id="clip-info"></p>
       <p id="reading" aria-live="polite"></p>
-      <p class="caption">Four strict person-OOD clips selected for visible motion and contrasts, not average performance. All four show lower pose error across the three backbones. The skater step shows a trade-off in EMG. <a href="#results">See full results</a>.</p>
+      <p class="caption">Six shared-pretraining person-OOD examples. Stage 1 includes the participant; Stage 2 holds them out of training. These clips were selected for motion and pose agreement, not average performance. <a href="#results">See full results</a>.</p>
       <details>
         <summary>How to read the motion sequences</summary>
         <p>The opening sequence shows recorded motion, not a prediction. Warmer regions illustrate stronger surface electromyography (EMG) within the clip. The background waves are illustrative.</p>
         <p>Each comparison uses the same 30 recorded frames. One predictor estimates joint positions from EMG; another estimates EMG from recorded motion. Both predictions are shown with and without GPDNet. The reference overlay is only for visualization.</p>
-        <p>The ring marks one joint and its trail shows up to eight preceding frames. Its error is the 3D distance to the recording at the displayed frame. Clip MPJPE averages all 25 joints and 30 frames. Both use hip-centered skeletons here; the strict table retains the predicted root offset. Raw EMG RMSE covers all eight channels, not only the visible trace.</p>
-        <p>ConvTrans predictions use archived checkpoints. The BiLSTM and FConv comparisons come from separate runs of the same strict training recipes, reusing the archived bare BiLSTM. These replays do not replace the paper’s benchmark scores.</p>
+        <p>The ring marks one joint and its trail shows up to eight preceding frames. Its error is the 3D distance to the recording at the displayed frame. Clip MPJPE averages all 25 joints and 30 frames. Both use hip-centered skeletons here; the strict table retains the predicted root offset.</p>
+        <p>Joint track shows the hip-relative coordinate with the highest variance in the recorded joint. Its RMSE covers that coordinate over 30 frames. Pose → EMG shows one raw channel, with RMSE over all eight channels. Neither plot uses time shifting or amplitude rescaling between models.</p>
+        <p>Each pair uses archived checkpoints for the same participant split. GPDNet uses a shared eight-token prior, and the bare ConvTrans uses the archived conditional baseline. These visualizations use the shared-pretraining protocol, not the strict protocol.</p>
       </details>
     </div>
   </section>

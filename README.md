@@ -8,7 +8,7 @@ Tengwei Li, Pengfei Ren, Chu Tang and Zhou Xue
 
 ![GPDNet high kick visualization](assets/preview.jpg)
 
-Featured comparisons: [FConv · side lunge](https://yizhitutuqiu.github.io/GPDNet_Page/?clip=882&backbone=FConv#comparison) · [BiLSTM · leg circle](https://yizhitutuqiu.github.io/GPDNet_Page/?clip=1040&backbone=BiLSTM#comparison) · [ConvTrans · alternating lunges](https://yizhitutuqiu.github.io/GPDNet_Page/?clip=950&backbone=ConvTrans#comparison) · [BiLSTM · skater step](https://yizhitutuqiu.github.io/GPDNet_Page/?clip=1394&backbone=BiLSTM#comparison).
+Featured comparisons: [FConv · jumping jack](https://yizhitutuqiu.github.io/GPDNet_Page/?clip=147&backbone=FConv#comparison) · [ConvTrans · side lunge](https://yizhitutuqiu.github.io/GPDNet_Page/?clip=957&backbone=ConvTrans#comparison) · [BiLSTM · squat](https://yizhitutuqiu.github.io/GPDNet_Page/?clip=102&backbone=BiLSTM#comparison) · [FConv · hook punch](https://yizhitutuqiu.github.io/GPDNet_Page/?clip=294&backbone=FConv#comparison) · [FConv · knee kick](https://yizhitutuqiu.github.io/GPDNet_Page/?clip=169&backbone=FConv#comparison) · [ConvTrans · kickback](https://yizhitutuqiu.github.io/GPDNet_Page/?clip=470&backbone=ConvTrans#comparison).
 
 ## Website
 
@@ -17,21 +17,25 @@ Open `index.html` in a recent browser. HTML, CSS, JavaScript, diagrams, pre-rend
 ## What the demos show
 
 - **Opening filmstrip:** recordings from [Muscles in Action](https://github.com/mchiquier/musclesinaction), not GPDNet estimates. High kick (Subject7/HighKick/107), squat (Subject5/Squat/103), jumping jack (Subject0/JumpingJack/342), front punch (Subject0/FrontPunch/713). Each WebP atlas contains 30 frames rendered offline with Three.js. The viewer shows multiple time offsets from one clip. Body colors use soft region masks and relative channel intensity within the clip; they are not a calibrated anatomical map. The background waveform is illustrative.
-- **Paired predictions:** four selected 30-frame MIA windows, each available for FConv, BiLSTM and ConvTrans, with and without internal GPDNet. Each predictor receives the recorded source modality, not the output from the other direction. Clip IDs, recorded inputs and targets were matched across the two directions and all three backbones before export. ConvTrans uses archived checkpoints. BiLSTM and FConv use independent replays of the strict recipes, reusing the archived bare BiLSTM. These illustrative runs do not replace Table 1.
-- **Scoring:** `assets/clips.js` stores display coordinates and scores, not full 3D sequences. Each frame shows one joint's 3D position error in mm. Clip MPJPE averages over 30 frames and all 25 joints. Both errors use poses relative to the mid-hip; the strict table retains the predicted root offset. Raw EMG RMSE covers all frames and all eight channels. Scores are computed before projection and plot quantization. The camera and the scale of each channel stay fixed across models.
+- **Paired predictions:** six MIA shared-pretraining person-OOD examples. The eight-token Stage 1 prior was pretrained across participants. Stage 2 training excludes the displayed participant. The bare and augmented models use archived checkpoints for the same fold; the bare ConvTrans is the archived conditional baseline. Each direction uses its recorded input, not the other model's prediction. Clip IDs, inputs and targets were matched in both directions for every pair.
+- **Scoring:** `assets/clips.js` stores display coordinates and scores, not full 3D sequences. Each frame shows one joint's 3D position error in mm. Clip MPJPE averages over 30 frames and all 25 joints. The demo re-centers both predictions and targets at the mid-hip. These are per-clip visualization scores, not a reproduction of historical fold-level aggregation. Raw EMG RMSE covers all frames and all eight channels. Scores are computed before projection and plot quantization. The camera and the scale of each channel stay fixed across models.
 - **Results:** `assets/comparisons.js` aggregates [408 paired fold records](https://github.com/yizhitutuqiu/GPDNet/blob/main/gpdnet/benchmarks/reference.csv) for MIA and [Gait120](https://doi.org/10.6084/m9.figshare.27677016.v1). Its 60 pairs match the 120 rounded values of Table 1. Within each dataset the rows are grouped by target (motion then EMG), then ConvTrans, BiLSTM and FConv. Columns: ID, shared person, shared exercise, strict person, strict exercise. Each entry is [backbone, backbone + GPDNet]. Relative error reductions are calculated before rounding.
 
 ## Example selection
 
-These are curated contrasts, not random samples. We screened 1,724 Subject0 and 314 ElbowPunch strict OOD windows for visible motion in both predictions. All four examples are from the held-out Subject0 fold. Each of the six predictions per clip has at least one wrist or ankle whose projected range exceeds 15 pixels on the 320 × 250 reference canvas (diagonal of its per-axis 5th–95th percentile box). The camera is fixed within a clip. The fading trail connects the highlighted joint's last eight frame intervals without wrapping or extrapolation.
+These are curated examples, not a benchmark. Each example pairs one clip with a specific backbone. None use ID or strict OOD predictions. For each pair the augmented model has lower clip MPJPE and raw EMG RMSE, higher whole-pose temporal agreement and higher four-frame displacement agreement. The EMG trace can still underestimate individual bursts.
 
-Pose error decreases in all twelve comparisons. EMG error decreases in the first three examples and increases in the skater step. Opening frames, joints and channels were chosen for visible differences, not as additional aggregate metrics. The viewer keeps the current frame and channel when switching backbones. Direct links open paused; normal browsing starts playback on first view unless reduced motion is requested.
+Temporal agreement is the cosine similarity of flattened, hip-relative 3D trajectories after subtracting each joint's own temporal mean, with no time shift. Displacement agreement uses the same cosine on four-frame differences. The motion ratio is the norm of the centered prediction divided by that of the centered recording. All three statistics use all 25 joints and the original 3D data. We also required visible movement in both predictions at the marked joint. The camera is fixed within a clip. Trails show up to eight preceding frame intervals.
 
-| Strict holdout | MIA validation clip | Opening frame | Joint | EMG |
-|---|---|---:|---|---|
-| Person | Subject0/SideLunges/882 | 9 | Right ankle | C1 |
-| Person | Subject0/RonddeJambe/1040 | 11 | Left wrist | C7 |
-| Person | Subject0/SideLunges/950 | 1 | Right ankle | C1 |
-| Person | Subject0/SlowSkater/1394 | 21 | Left ankle | C5 |
+| MIA validation clip | Backbone | Frame | Joint | EMG | Temporal agreement (bare → augmented) | Motion ratio (+GPDNet) |
+|---|---|---:|---|---|---:|---:|
+| Subject9/JumpingJack/147 | FConv | 11 | Left wrist | C4 | 0.16 → 0.90 | 0.74 |
+| Subject0/SideLunges/957 | ConvTrans | 6 | Right ankle | C1 | 0.56 → 0.85 | 0.90 |
+| Subject5/Squat/102 | BiLSTM | 15 | Right wrist | C5 | 0.58 → 0.85 | 0.78 |
+| Subject9/HookPunch/294 | FConv | 28 | Left wrist | C3 | 0.54 → 0.88 | 0.85 |
+| Subject8/KneeKick/169 | FConv | 15 | Left ankle | C6 | 0.54 → 0.90 | 0.79 |
+| Subject0/LegBack/470 | ConvTrans | 16 | Right ankle | C2 | 0.55 → 0.74 | 0.74 |
+
+The marked joint, EMG channel, camera and opening frame were selected for illustration. Joint track shows the recorded joint's highest-variance axis, using the same axis for all three series. Values are hip-relative coordinates in mm before camera projection. The displayed tracking RMSE uses that axis over 30 frames, not the entire skeleton. The EMG view reports full-clip RMSE over all eight channels. Direct links open paused; normal browsing starts playback on first view unless reduced motion is requested.
 
 The site does not distribute source recordings, body meshes, trained weights or experiment logs. The two architecture figures come from the paper. See the respective upstream projects for dataset terms. Local assets include [Inter](assets/LICENSE-inter.txt), [Manrope](assets/LICENSE-manrope.txt) and [Lucide](assets/LICENSE-lucide.txt).
