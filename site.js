@@ -169,18 +169,23 @@ function loadMotion(i) {
   const image = new Image();
   const name = all('#moves button')[i].textContent;
   motion = i;
+  atlas = null;
   phase = 0;
   image.onload = () => {
     if (i!==motion) return;
     atlas = image;
+    phase = 0;
     sequence.setAttribute('aria-label',name+' motion sequence with recorded muscle activity shown in warm colors');
     showMotion();
   };
   image.src = 'assets/'+moves[i][0]+'.webp';
 }
-function player(button, noun, tick, ms) {
-  let timer;
-  function play(on) {
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+function player(view, button, noun, tick, ms) {
+  let timer, visible = false, requested = !reducedMotion.matches;
+  // Leaving the viewport suspends the timer without undoing a manual pause.
+  function sync() {
+    const on = requested && visible && !document.hidden;
     clearInterval(timer);
     timer = on ? setInterval(tick,ms()) : null;
     button.innerHTML = icon(on ? 'Pause' : 'Play');
@@ -188,16 +193,25 @@ function player(button, noun, tick, ms) {
     button.title = (on ? 'Pause ' : 'Play ')+noun;
     button.setAttribute('aria-label',button.title);
   }
-  play(false);
-  button.onclick = () => play(!timer);
-  document.addEventListener('visibilitychange',() => { if (document.hidden) play(false); });
-  return play;
+  function play(on = !reducedMotion.matches) {
+    requested = on;
+    sync();
+  }
+  new IntersectionObserver(entries => {
+    visible = entries.at(-1).isIntersecting;
+    sync();
+  }).observe(view);
+  button.onclick = () => play(!requested);
+  document.addEventListener('visibilitychange',sync);
+  reducedMotion.addEventListener('change',() => play());
+  sync();
+  return {play, sync};
 }
-const playMotion = player($('#motion-play'),'motion',() => {
+const motionPlayer = player($('.showcase'),$('#motion-play'),'motion',() => {
   phase = (phase+1)%30;
   showMotion();
 },() => 135);
-segments('#moves',i => { playMotion(false); loadMotion(i); });
+segments('#moves',i => { loadMotion(i); motionPlayer.play(); });
 loadMotion(0);
 new ResizeObserver(showMotion).observe(sequence);
 
@@ -331,7 +345,7 @@ function seek(f) {
   skeletons.forEach(pose);
   graph();
 }
-const playClip = player($('#demo-play'),'clip',() => seek(frame+1),() => 1000/Number(speed.value));
+const clipPlayer = player($('#comparison'),$('#demo-play'),'clip',() => seek(frame+1),() => 1000/Number(speed.value));
 const sharedObservations = {
   'Jumping jack':'At frame 11, FConv misses the raised left wrist by 624 mm. With GPDNet, the error is 82 mm. Across the entire clip, vertical tracking RMSE drops from 394 to 95 mm.',
   'Side lunge':'ConvTrans moves the right foot outward too early. With GPDNet the lateral tracking error falls from 108 to 55 mm, although the predicted step is narrower than recorded.',
@@ -380,6 +394,7 @@ function selectClip() {
     : 'Shared OOD: Stage 1 includes the participant; Stage 2 holds them out of training.';
   traceLabels();
   seek(sample.frame-1);
+  clipPlayer.play();
 }
 function selectProtocol(protocol) {
   demoButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.protocol===protocol)));
@@ -412,30 +427,16 @@ clip.addEventListener('change',updateExampleLink);
 for (const button of all('.picker button')) button.addEventListener('click',updateExampleLink);
 overlay.onchange = () => seek(frame);
 channel.onchange = graph;
-speed.onchange = () => playClip($('#demo-play').dataset.state === 'playing');
-scrub.oninput = () => { playClip(false); seek(scrub.value-1); };
-$('#prev').onclick = () => { playClip(false); seek(frame-1); };
-$('#next').onclick = () => { playClip(false); seek(frame+1); };
+speed.onchange = clipPlayer.sync;
+scrub.oninput = () => { clipPlayer.play(false); seek(scrub.value-1); };
+$('#prev').onclick = () => { clipPlayer.play(false); seek(frame-1); };
+$('#next').onclick = () => { clipPlayer.play(false); seek(frame+1); };
 demoButtons.forEach(button => button.onclick = () => {
   if (button.dataset.protocol === sample.protocol) return;
   selectProtocol(button.dataset.protocol);
   updateExampleLink();
 });
 selectProtocol(params.get('protocol')==='id' ? 'id' : 'shared-person');
-// Start once on first view. Shared links open paused at the cited frame.
-if (!params.has('clip') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  const visible = new IntersectionObserver(([entry]) => {
-    if (entry.intersectionRatio >= .6) {
-      visible.disconnect();
-      playClip(true);
-    }
-  }, {threshold:.6});
-  visible.observe($('#skeletons'));
-  $('#comparison').addEventListener('focusin', () => visible.disconnect(), {once:true});
-}
-new IntersectionObserver(([entry]) => {
-  if (!entry.isIntersecting) playClip(false);
-}).observe($('#comparison'));
 new ResizeObserver(() => seek(frame)).observe($('#signal'));
 document.fonts.ready.then(graph);
 
