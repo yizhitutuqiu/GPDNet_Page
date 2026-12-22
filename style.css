@@ -284,6 +284,9 @@ dialog p { font-size:16px }
   dialog { padding:28px 17px 18px }
   #enlarge { padding:46px 4px 10px }
 }
+@media(max-width:480px) {
+  .actions { display:grid; grid-template-columns:repeat(2, minmax(0, 130px)) }
+}
 @media(max-width:380px) {
   #moves { font-size:11px }
   #moves button { padding:9px 5px }

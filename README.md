@@ -4,7 +4,7 @@
 
 Tengwei Li, Pengfei Ren, Chu Tang and Zhou Xue
 
-[Implementation and benchmarks](https://github.com/yizhitutuqiu/GPDNet) · [BibTeX](assets/gpdnet.bib)
+[Paper (arXiv)](https://arxiv.org/abs/2612.34254) · [Implementation and benchmarks](https://github.com/yizhitutuqiu/GPDNet) · [BibTeX](assets/gpdnet.bib)
 
 ![GPDNet high kick visualization](assets/preview.jpg)
 
