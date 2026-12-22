@@ -88,9 +88,18 @@ h2 { font-size:42px }
 #skeletons>div+div { border-left:1px solid #e3e9f3 }
 #skeletons canvas { display:block; width:100%; aspect-ratio:280/250; margin:auto }
 .pose-scores { display:grid; grid-template-columns:repeat(3,1fr); text-align:center; color:var(--body); font-size:14px; row-gap:4px }
-.pose-scores span:nth-child(-n+3) { background:var(--wash); padding:6px 0; font-weight:600; color:var(--ink) }
-#joint-base { color:#c44f19 }
-#joint-ours { color:var(--blue) }
+.pose-scores span { display:grid; align-content:center; justify-items:center; min-height:25px }
+.pose-scores span:nth-child(-n+3) { padding:8px 0; font-weight:700; line-height:1.2 }
+.mean-label { background:var(--wash); color:var(--ink); gap:2px }
+.mean-label small { color:var(--muted); font-size:12px; font-weight:500 }
+#pose-base,#pose-ours { font-size:20px; white-space:nowrap }
+#pose-base { background:#fff4ec; color:#b8440b }
+#pose-ours { background:#edf3ff; color:var(--blue-dark) }
+#joint-base { color:#ba4919 }
+#joint-ours { color:var(--blue-dark) }
+@media(max-width:960px) {
+  .toolbar .pose-head { width:100% }
+}
 .truth,.ours,.base { display:inline-flex; align-items:center; gap:7px; font-weight:620; font-size:15px }
 .truth { color:#26354e }
 .ours { color:var(--blue) }
@@ -229,16 +238,18 @@ dialog p { font-size:16px }
   h3 { font-size:23px; gap:9px }
   h3 span { font-size:17px }
   .tool { margin:24px -8px 0; padding:0 10px 16px }
-  .toolbar { font-size:12px; flex-direction:column; gap:10px; padding:12px 0 }
+  .toolbar { font-size:12px; flex-direction:column; gap:6px; padding:8px 0 }
   .pose-head { width:100% }
   .picker { width:100%; justify-content:center; gap:1px }
   .picker .select { min-width:0 }
   #clip { min-width:0; width:100% }
   .picker button,#clip-index { flex:none }
   .overlay { font-size:12px }
+  #skeletons { padding:5px 0 }
   #skeletons canvas { aspect-ratio:200/250 }
   .pose-scores { font-size:12px }
-  .pose-scores span { display:grid; place-items:center }
+  #pose-base,#pose-ours { font-size:15px }
+  .mean-label small { font-size:10px }
   .select select,#clip { font-size:13px; padding-left:8px; padding-right:25px }
   .select svg.icon { right:6px }
   .direction { font-size:14px; gap:5px; margin-top:16px }
@@ -254,7 +265,7 @@ dialog p { font-size:16px }
   .legend strong { flex-wrap:wrap; font-size:12px; justify-content:center; gap:3px }
   .legend strong:before { width:12px }
   .legend span { width:100%; font-size:11px; text-align:center }
-  .signal-head { gap:6px; flex-direction:column }
+  .signal-head { gap:3px; flex-direction:column; margin:10px auto 4px }
   #traces,#axis { font-size:13px }
   #axis { line-height:34px }
   .caption,#protocol-note { font-size:13px }
@@ -280,6 +291,7 @@ dialog p { font-size:16px }
   .paper-title { font-size:20px }
   .segments button { padding:9px 10px }
   .pose-scores { font-size:11px }
+  #pose-base,#pose-ours { font-size:13px }
   .overlay { font-size:11px }
   .step { display:none }
   .truth:before,.base:before,.ours:before { display:none }

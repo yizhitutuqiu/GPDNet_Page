@@ -332,7 +332,7 @@ function seek(f) {
   graph();
 }
 const playClip = player($('#demo-play'),'clip',() => seek(frame+1),() => 1000/Number(speed.value));
-const observations = {
+const sharedObservations = {
   'Jumping jack':'At frame 11, FConv misses the raised left wrist by 624 mm. With GPDNet, the error is 82 mm. Across the entire clip, vertical tracking RMSE drops from 394 to 95 mm.',
   'Side lunge':'ConvTrans moves the right foot outward too early. With GPDNet the lateral tracking error falls from 108 to 55 mm, although the predicted step is narrower than recorded.',
   'Squat':'At frame 15, BiLSTM’s right wrist error falls from 214 to 67 mm with GPDNet. The full depth trace shows a smaller improvement and an overshoot near the end.',
@@ -340,6 +340,17 @@ const observations = {
   'Knee kick':'Both models catch the lift at frame 14. With GPDNet the left ankle’s vertical range increases from 314 to 512 mm, closer to the recorded 665 mm.',
   'Kickback':'The right ankle reaches its highest point at frame 17. Both models peak one frame early, but GPDNet reduces vertical tracking error from 110 to 63 mm.'
 };
+const idObservations = {
+  'Jumping jack':'Both predictions cover nearly the same vertical range as the recording. At frame 29, however, the left wrist is 491 mm from the recorded position with FConv and 59 mm with GPDNet.',
+  'Side lunge':'The recorded right ankle travels through a lateral range of 655 mm. ConvTrans predicts just 231 mm. With GPDNet, the range reaches 590 mm.',
+  'Squat':'The right wrist moves in depth as the participant squats. BiLSTM overestimates the range, while GPDNet reduces depth tracking RMSE from 83 to 31 mm.',
+  'Hook punch':'Both models capture the wrist’s vertical range. GPDNet reduces the vertical tracking error from 89 to 40 mm across the clip.',
+  'Knee kick':'At the start of the kick the left ankle is 831 mm from the recording with FConv and 46 mm with GPDNet. Depth tracking RMSE falls from 177 to 61 mm across the clip.',
+  'Kickback':'At frame 15 the right ankle error drops from 494 to 34 mm. Across the clip, GPDNet tracks the foot’s rise and fall more closely.'
+};
+const demoButtons = all('#demo-protocol button');
+const params = new URLSearchParams(location.search);
+let demoClips;
 function traceLabels() {
   $('#emg-channel').hidden = jointMode;
   $('#axis').hidden = !jointMode;
@@ -351,7 +362,8 @@ function traceLabels() {
 }
 segments('#traces',i => { jointMode = i===0; traceLabels(); graph(); });
 function selectClip() {
-  sample = clips[clip.selectedIndex];
+  sample = demoClips[clip.selectedIndex];
+  const id = sample.protocol === 'id';
   const name = sample.backbone;
   $('#bare-title').textContent = name;
   $('#bare-signal').textContent = name;
@@ -359,25 +371,38 @@ function selectClip() {
   skeletons[2].setAttribute('aria-label',name+' with GPDNet pose');
   $('#pose-base').textContent = sample.mpjpe[0].toFixed(2)+' mm';
   $('#pose-ours').textContent = sample.mpjpe[1].toFixed(2)+' mm';
-  $('#reading').textContent = observations[sample.name];
+  $('#reading').textContent = (id ? idObservations : sharedObservations)[sample.name];
   channel.value = sample.channel;
-  $('#clip-index').textContent = (clip.selectedIndex+1)+' / '+clips.length;
-  $('#clip-info').textContent = 'MIA · Shared-pretraining person-OOD · Subject '+sample.subject+' · Clip '+sample.clip;
+  $('#clip-index').textContent = (clip.selectedIndex+1)+' / '+demoClips.length;
+  $('#clip-info').textContent = 'MIA · '+(id ? 'ID' : 'Shared-pretraining person-OOD')+' · Subject '+sample.subject+' · Clip '+sample.clip;
+  $('#demo-split').textContent = id
+    ? 'ID: both stages train on the same participant groups, with separate validation clips.'
+    : 'Shared OOD: Stage 1 includes the participant; Stage 2 holds them out of training.';
   traceLabels();
   seek(sample.frame-1);
 }
-clips.forEach((s,i) => clip.add(new Option(s.name+' · '+s.backbone,i)));
+function selectProtocol(protocol) {
+  demoButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.protocol===protocol)));
+  demoClips = clips.filter(s => s.protocol===protocol);
+  clip.replaceChildren(...demoClips.map((s,i) => new Option(s.name+' · '+s.backbone,i)));
+  const selected = demoClips.findIndex(s => sample
+    ? s.name===sample.name && s.backbone===sample.backbone
+    : String(s.clip)===params.get('clip'));
+  clip.selectedIndex = Math.max(0,selected);
+  selectClip();
+}
 channelNames.forEach((name,i) => channel.add(new Option('C'+(i+1)+' · '+name,i)));
 clip.onchange = selectClip;
 for (const [id,step] of [['#clip-prev',-1],['#clip-next',1]]) {
   $(id).onclick = () => {
-    clip.selectedIndex = (clip.selectedIndex+step+clips.length)%clips.length;
+    clip.selectedIndex = (clip.selectedIndex+step+demoClips.length)%demoClips.length;
     selectClip();
   };
 }
 function updateExampleLink() {
   if (!/^https?:$/.test(location.protocol)) return;
   const url = new URL(location.href);
+  url.searchParams.set('protocol',sample.protocol);
   url.searchParams.set('clip',sample.clip);
   url.searchParams.set('backbone',sample.backbone);
   url.hash = 'comparison';
@@ -391,9 +416,12 @@ speed.onchange = () => playClip($('#demo-play').dataset.state === 'playing');
 scrub.oninput = () => { playClip(false); seek(scrub.value-1); };
 $('#prev').onclick = () => { playClip(false); seek(frame-1); };
 $('#next').onclick = () => { playClip(false); seek(frame+1); };
-const params = new URLSearchParams(location.search);
-clip.selectedIndex = Math.max(0,clips.findIndex(s => String(s.clip) === params.get('clip')));
-selectClip();
+demoButtons.forEach(button => button.onclick = () => {
+  if (button.dataset.protocol === sample.protocol) return;
+  selectProtocol(button.dataset.protocol);
+  updateExampleLink();
+});
+selectProtocol(params.get('protocol')==='id' ? 'id' : 'shared-person');
 // Start once on first view. Shared links open paused at the cited frame.
 if (!params.has('clip') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
   const visible = new IntersectionObserver(([entry]) => {

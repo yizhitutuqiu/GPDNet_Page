@@ -11,11 +11,11 @@
   <link rel="icon" href="assets/pulse.svg">
   <link rel="preload" as="image" href="assets/kick.webp">
   <link rel="preload" as="font" href="assets/manrope.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=dual-demo">
   <script defer src="assets/icons.js"></script>
-  <script defer src="assets/clips.js"></script>
+  <script defer src="assets/clips.js?v=dual-demo"></script>
   <script defer src="assets/comparisons.js"></script>
-  <script defer src="site.js"></script>
+  <script defer src="site.js?v=dual-demo"></script>
 </head>
 <body>
 <header>
@@ -73,9 +73,13 @@
     <div class="wrap">
       <div class="kicker">Interactive demo</div>
       <h2>What changes with GPDNet?</h2>
-      <p class="lead">During the jumping jack, the recorded left wrist moves through a vertical range of 932 mm. FConv predicts just 297 mm. With GPDNet, the prediction spans 897 mm and follows the rhythm of the arm swings.</p>
+      <p class="lead">A wrist can reach the right height at the wrong moment. The jumping jack shows how closely each prediction follows the recorded arm swings, from the lowest point to the next peak.</p>
       <div class="tool" id="comparison">
         <div class="toolbar">
+          <div id="demo-protocol" class="segments" role="group" aria-label="Demo protocol">
+            <button data-protocol="shared-person" aria-pressed="true">Shared OOD</button>
+            <button data-protocol="id" aria-pressed="false">ID</button>
+          </div>
           <div class="picker">
             <button id="clip-prev" title="Previous example" aria-label="Previous example"><i data-icon="ChevronRight"></i></button>
             <label class="select"><select id="clip" aria-label="Exercise and backbone"></select><i data-icon="ChevronDown"></i></label>
@@ -92,9 +96,10 @@
           <div><strong class="base" id="bare-title"></strong><canvas role="img"></canvas></div>
           <div><strong class="ours">+ GPDNet</strong><canvas role="img"></canvas></div>
         </div>
-        <div class="pose-scores">
+        <div class="pose-scores" role="group" aria-label="Pose errors in millimeters">
+          <span class="mean-label">Mean error<small>30-frame MPJPE</small></span>
+          <span id="pose-base"></span><span id="pose-ours"></span>
           <span id="joint"></span><span id="joint-base"></span><span id="joint-ours"></span>
-          <span>Clip MPJPE</span><span id="pose-base"></span><span id="pose-ours"></span>
         </div>
         <div class="timeline">
           <button class="round play" id="demo-play" aria-label="Play clip" title="Play clip"><i data-icon="Play"></i></button>
@@ -117,14 +122,14 @@
       </div>
       <p id="clip-info"></p>
       <p id="reading" aria-live="polite"></p>
-      <p class="caption">Six shared-pretraining person-OOD examples. Stage 1 includes the participant; Stage 2 holds them out of training. These clips were selected for motion and pose agreement, not average performance. <a href="#results">See full results</a>.</p>
+      <p class="caption"><span id="demo-split"></span> Each protocol uses separate clips selected for motion and pose agreement, not average performance. <a href="#results">See full results</a>.</p>
       <details>
         <summary>How to read the motion sequences</summary>
         <p>The opening sequence shows recorded motion, not a prediction. Warmer regions illustrate stronger surface electromyography (EMG) within the clip. The background waves are illustrative.</p>
         <p>Each comparison uses the same 30 recorded frames. One predictor estimates joint positions from EMG; another estimates EMG from recorded motion. Both predictions are shown with and without GPDNet. The reference overlay is only for visualization.</p>
         <p>The ring marks one joint and its trail shows up to eight preceding frames. Its error is the 3D distance to the recording at the displayed frame. Clip MPJPE averages all 25 joints and 30 frames. Both use hip-centered skeletons here; the strict table retains the predicted root offset.</p>
         <p>Joint track shows the hip-relative coordinate with the highest variance in the recorded joint. Its RMSE covers that coordinate over 30 frames. Pose → EMG shows one raw channel, with RMSE over all eight channels. Neither plot uses time shifting or amplitude rescaling between models.</p>
-        <p>Each pair uses archived checkpoints for the same participant split. GPDNet uses a shared eight-token prior, and the bare ConvTrans uses the archived conditional baseline. These visualizations use the shared-pretraining protocol, not the strict protocol.</p>
+        <p>Each pair uses archived weights for the indicated protocol, with the same recorded clip for both models. GPDNet uses a shared eight-token prior. ID examples exclude validation windows with exact paired frames in training. This filter applies only to the demo, not the published results.</p>
       </details>
     </div>
   </section>
