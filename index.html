@@ -73,7 +73,7 @@
     <div class="wrap">
       <div class="kicker">Interactive demo</div>
       <h2>What changes with GPDNet?</h2>
-      <p class="lead">In the side lunge, the recorded foot moves out to the side. FConv predicts a crossed stance instead. Adding GPDNet recovers the lateral step. In the leg cross, the clearest difference is the burst of activity in the right quadriceps.</p>
+      <p class="lead">Follow the right foot as it steps out and returns. Bare FConv holds the wide stance too long. With GPDNet, the foot comes back closer to the recorded timing.</p>
       <div class="tool" id="comparison">
         <div class="toolbar">
           <div class="picker">
@@ -107,7 +107,7 @@
           <button class="step" id="next" aria-label="Next frame" title="Next frame"><i data-icon="StepForward"></i></button>
           <input id="scrub" type="range" min="1" max="30" value="1" aria-label="Frame">
           <output for="scrub" id="frame"></output>
-          <label class="select"><select id="speed" aria-label="Playback speed"><option value="5">5 fps</option><option value="10" selected>10 fps</option><option value="15">15 fps</option></select><i data-icon="ChevronDown"></i></label>
+          <label class="select"><select id="speed" aria-label="Playback speed"><option value="5">5 fps</option><option value="10">10 fps</option><option value="15" selected>15 fps</option></select><i data-icon="ChevronDown"></i></label>
         </div>
         <div class="signal-head">
           <div class="direction">Pose <i data-icon="ArrowRight"></i> EMG <span>Raw EMG</span></div>
@@ -118,12 +118,12 @@
       </div>
       <p id="clip-info"></p>
       <p id="reading" aria-live="polite"></p>
-      <p class="caption">These eight strict OOD examples were selected for visible differences, not average performance. Seven show lower clip errors across all three backbones in both directions. Hook punch shows a trade-off. <a href="#results">See full results</a>.</p>
+      <p class="caption">Four strict person-OOD clips selected for visible motion and contrasts, not average performance. All four show lower pose error across the three backbones. The skater step shows a trade-off in EMG. <a href="#results">See full results</a>.</p>
       <details>
         <summary>How to read the motion sequences</summary>
         <p>The opening sequence shows recorded motion, not a prediction. Warmer regions illustrate stronger surface electromyography (EMG) within the clip. The background waves are illustrative.</p>
         <p>Each comparison uses the same 30 recorded frames. One predictor estimates joint positions from EMG; another estimates EMG from recorded motion. Both predictions are shown with and without GPDNet. The reference overlay is only for visualization.</p>
-        <p>The ring marks one joint. Its error is the 3D distance to the recording at the displayed frame. Clip MPJPE averages all 25 joints and 30 frames. Both use hip-centered skeletons here; the strict table retains the predicted root offset. Raw EMG RMSE covers all eight channels, not only the visible trace.</p>
+        <p>The ring marks one joint and its trail shows up to eight preceding frames. Its error is the 3D distance to the recording at the displayed frame. Clip MPJPE averages all 25 joints and 30 frames. Both use hip-centered skeletons here; the strict table retains the predicted root offset. Raw EMG RMSE covers all eight channels, not only the visible trace.</p>
         <p>ConvTrans predictions use archived checkpoints. The BiLSTM and FConv comparisons come from separate runs of the same strict training recipes, reusing the archived bare BiLSTM. These replays do not replace the paper’s benchmark scores.</p>
       </details>
     </div>

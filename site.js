@@ -237,10 +237,14 @@ function skeleton(ctx, points, color) {
 }
 function pose(canvas, index) {
   const {ctx,w,h} = surface(canvas);
-  ctx.scale(w/320,h/250);
+  const scale = Math.min(w/200,h/250);
+  ctx.translate(w/2,h/2);
+  ctx.scale(scale,scale);
+  ctx.translate(-160,-125);
   const color = palette[index];
   const recorded = sample.pose[0][frame];
-  const points = sample.pose[index ? offset+index : 0][frame];
+  const sequence = sample.pose[index ? offset+index : 0];
+  const points = sequence[frame];
   const joint = points[sample.joint];
   if (index && overlay.checked) {
     skeleton(ctx, recorded, '#c0cada');
@@ -253,6 +257,20 @@ function pose(canvas, index) {
     ctx.stroke();
     ctx.setLineDash([]);
   }
+  // Use actual projected samples; never join the end of the clip to its start.
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = color;
+  for (let t=Math.max(1,frame-7); t<=frame; t++) {
+    const recency = 1-(frame-t)/8;
+    ctx.globalAlpha = .6*recency;
+    ctx.lineWidth = 1.6+2.4*recency;
+    ctx.beginPath();
+    ctx.moveTo(...sequence[t-1][sample.joint]);
+    ctx.lineTo(...sequence[t][sample.joint]);
+    ctx.stroke();
+  }
+  ctx.restore();
   skeleton(ctx,points,color);
   ctx.beginPath();
   ctx.arc(...joint,10,0,2*Math.PI);
@@ -312,14 +330,10 @@ function seek(f) {
 }
 const playClip = player($('#demo-play'),'clip',() => seek(frame+1),() => 1000/Number(speed.value));
 const observations = {
-  'Side lunge':'At frame 11, adding GPDNet reduces left ankle error from 659 to 50 mm for FConv and from 421 to 131 mm for BiLSTM. ConvTrans still underestimates the width of the step.',
-  'Leg cross':'The right quadriceps (C5) has a recorded peak-to-trough range of 81. FConv predicts only 16.3; adding GPDNet brings the range to 76.1. BiLSTM also improves, while ConvTrans remains nearly flat.',
-  'Knee kick':'At frame 26 the left knee lifts toward the torso. With GPDNet, FConv captures more of the lift but still falls short of the recording. ConvTrans misses the lift in both versions.',
-  'Leg circle':'At the start of the clip, the recorded feet are close together. Adding GPDNet reduces left ankle error from 302 to 35 mm for BiLSTM and from 400 to 48 mm for FConv.',
-  'Lunge return':'The feet come back together after the step. The clip’s mean joint error falls by 35–37% across all three backbones, but the EMG improvements are smaller.',
-  'Front kick':'By frame 27, the knee is back down. FConv still predicts a raised leg, while the augmented model puts the knee within 44 mm of the recorded position.',
-  'Elbow punch':'This exercise was excluded from both stages. The largest drop in EMG error is for ConvTrans, from 14.65 to 4.74 RMSE. Its left biceps trace (C4) is still much flatter than the recording.',
-  'Hook punch':'The outcome depends on the backbone. Adding GPDNet lowers EMG error for all three, but ConvTrans pose error rises from 68.54 to 71.75 mm despite an improvement at the left wrist in frame 5.'
+  'Side lunge':'At frame 9 the recorded right foot is already on its way back. FConv still predicts a wide stance. With GPDNet, its right ankle error drops from 314 to 37 mm.',
+  'Leg circle':'The arms move as the leg circles. At frame 11, GPDNet reduces BiLSTM’s left wrist error from 476 to 138 mm. Both predictions miss much of the outward reach later in the clip.',
+  'Alternating lunges':'The weight shifts from one side to the other. ConvTrans still underestimates the width of the step, but its mean joint error falls from 130.43 to 83.29 mm with GPDNet.',
+  'Skater step':'At frame 21, BiLSTM’s left ankle error falls from 98 to 19 mm with GPDNet. Pose error drops across all three backbones, but EMG error increases for all three.'
 };
 function compare(i) {
   offset = 2*i;
@@ -335,7 +349,6 @@ function compare(i) {
   seek(frame);
 }
 function selectClip() {
-  playClip(false);
   sample = clips[clip.selectedIndex];
   $('#reading').textContent = observations[sample.name];
   channel.value = sample.channel;
@@ -375,6 +388,20 @@ clip.selectedIndex = Math.max(0,clips.findIndex(s => String(s.clip) === params.g
 offset = 2*Math.max(0,backbones.indexOf(params.get('backbone')));
 all('#backbones button').forEach((btn,i) => btn.setAttribute('aria-pressed',String(2*i===offset)));
 selectClip();
+// Start once on first view. Shared links open paused at the cited frame.
+if (!params.has('clip') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const visible = new IntersectionObserver(([entry]) => {
+    if (entry.intersectionRatio >= .6) {
+      visible.disconnect();
+      playClip(true);
+    }
+  }, {threshold:.6});
+  visible.observe($('#skeletons'));
+  $('#comparison').addEventListener('focusin', () => visible.disconnect(), {once:true});
+}
+new IntersectionObserver(([entry]) => {
+  if (!entry.isIntersecting) playClip(false);
+}).observe($('#comparison'));
 new ResizeObserver(() => seek(frame)).observe($('#signal'));
 document.fonts.ready.then(graph);
 
